@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tampa Bay Fire Alert</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181c22;
+    --border: #1e2530;
+    --border2: #2a3240;
+    --red: #ff3b30;
+    --red-dim: #7a1a14;
+    --amber: #ff9f0a;
+    --amber-dim: #7a4a04;
+    --blue: #0a84ff;
+    --blue-dim: #053566;
+    --green: #30d158;
+    --green-dim: #0d4a1e;
+    --text: #e8eaf0;
+    --text2: #8a95a8;
+    --text3: #4a5568;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; font-size: 14px; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--surface); position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--red); box-shadow: 0 0 8px var(--red);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--red); }
+    50% { opacity: 0.5; box-shadow: 0 0 3px var(--red); }
+  }
+  .logo-text { font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .last-update { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  #refresh-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text2); font-family: var(--mono); font-size: 11px;
+    font-weight: 500; letter-spacing: 0.08em; padding: 6px 12px;
+    border-radius: 4px; cursor: pointer; transition: all 0.15s;
+  }
+  #refresh-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+  #notif-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: transparent; border: 1px solid var(--border2);
+    color: var(--text2); font-family: var(--mono); font-size: 11px;
+    font-weight: 500; letter-spacing: 0.08em; padding: 6px 12px;
+    border-radius: 4px; cursor: pointer; transition: all 0.15s;
+  }
+  #notif-btn:hover { border-color: var(--amber); color: var(--amber); }
+  #notif-btn.active { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+
+  .source-tabs { display: flex; }
+  .source-tab {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+    padding: 4px 10px; border: 1px solid var(--border2);
+    background: transparent; color: var(--text3); cursor: pointer; transition: all 0.15s;
+  }
+  .source-tab:first-child { border-radius: 3px 0 0 3px; }
+  .source-tab:last-child { border-radius: 0 3px 3px 0; border-left: none; }
+  .source-tab:not(:first-child):not(:last-child) { border-left: none; border-right: none; }
+  .source-tab.active { background: var(--surface2); color: var(--text); }
+
+  .filter-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 20px; background: var(--surface);
+    border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .filter-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-right: 4px; }
+  .filter-chip {
+    font-family: var(--mono); font-size: 11px; padding: 4px 10px;
+    border-radius: 3px; border: 1px solid var(--border2);
+    background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s;
+  }
+  .filter-chip:hover { border-color: var(--text2); color: var(--text); }
+  .filter-chip.active { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .filter-chip.active-amber { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+  .filter-chip.active-blue { background: var(--blue-dim); border-color: var(--blue); color: var(--blue); }
+  .filter-sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
+  .stat-cell { background: var(--surface); padding: 12px 20px; display: flex; flex-direction: column; gap: 2px; }
+  .stat-value { font-family: var(--mono); font-size: 24px; font-weight: 600; line-height: 1; }
+  .stat-value.red { color: var(--red); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-value.blue { color: var(--blue); }
+  .stat-value.white { color: var(--text); }
+  .stat-label { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+  .layout { display: grid; grid-template-columns: 1fr 320px; height: calc(100vh - 117px); }
+  .incident-list-wrap { overflow-y: auto; border-right: 1px solid var(--border); }
+
+  .list-header {
+    display: grid; grid-template-columns: 72px 1fr 140px 90px;
+    padding: 8px 16px; border-bottom: 1px solid var(--border);
+    background: var(--surface); position: sticky; top: 0; z-index: 10;
+  }
+  .col-head { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .incident-row {
+    display: grid; grid-template-columns: 72px 1fr 140px 90px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.1s; animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  .incident-row:hover { background: var(--surface2); }
+  .incident-row.selected { background: var(--surface2); border-left: 2px solid var(--red); padding-left: 14px; }
+
+  .badge { display: inline-flex; align-items: center; font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 3px 7px; border-radius: 3px; letter-spacing: 0.06em; white-space: nowrap; }
+  .badge-fire { background: var(--red-dim); color: var(--red); border: 1px solid var(--red-dim); }
+  .badge-water { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue-dim); }
+  .badge-commercial { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber-dim); }
+
+  .inc-addr { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
+  .inc-desc { font-size: 11px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
+  .inc-source { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.06em; }
+  .inc-time { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .inc-time.fresh { color: var(--red); }
+  .inc-time.recent { color: var(--amber); }
+
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 200px; gap: 8px; color: var(--text3); font-family: var(--mono); font-size: 12px; }
+
+  .detail-panel { overflow-y: auto; background: var(--surface); }
+  .detail-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--text3); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-align: center; padding: 20px; }
+  .detail-content { padding: 16px; }
+  .detail-section { margin-bottom: 20px; }
+  .detail-section-title { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .detail-field { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .detail-field:last-child { border-bottom: none; }
+  .detail-key { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.06em; flex-shrink: 0; }
+  .detail-val { font-size: 12px; color: var(--text); text-align: right; word-break: break-word; }
+
+  .action-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 10px; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; cursor: pointer; transition: all 0.15s; text-decoration: none; margin-bottom: 8px; border: none; }
+  .btn-maps { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue); }
+  .btn-maps:hover { background: var(--blue); color: white; }
+  .btn-copy { background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); }
+  .btn-copy:hover { border-color: var(--green); color: var(--green); }
+
+  .status-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 20px; background: var(--surface); border-top: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.06em; z-index: 100;
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .status-dot.green { background: var(--green); }
+  .status-dot.red { background: var(--red); }
+  .status-dot.amber { background: var(--amber); }
+
+  .spinner { width: 14px; height: 14px; border: 2px solid var(--border2); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Setup banner */
+  #setup-banner {
+    background: rgba(255,159,10,0.08); border-bottom: 1px solid rgba(255,159,10,0.25);
+    padding: 10px 20px; font-family: var(--mono); font-size: 11px;
+    color: var(--amber); display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  #setup-banner input {
+    background: var(--surface2); border: 1px solid var(--amber);
+    color: var(--text); font-family: var(--mono); font-size: 11px;
+    padding: 4px 10px; border-radius: 4px; width: 320px; outline: none;
+  }
+  #setup-banner button {
+    background: var(--amber-dim); border: 1px solid var(--amber);
+    color: var(--amber); font-family: var(--mono); font-size: 11px;
+    font-weight: 600; padding: 4px 14px; border-radius: 4px; cursor: pointer;
+  }
+  #setup-banner button:hover { background: var(--amber); color: #000; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .detail-panel { display: none; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .list-header { grid-template-columns: 64px 1fr 80px; }
+    .incident-row { grid-template-columns: 64px 1fr 80px; }
+    .col-head:nth-child(3), .inc-source { display: none; }
+    #setup-banner input { width: 180px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-dot"></div>
+    <span class="logo-text">TBF&nbsp;ALERT</span>
+    <div class="source-tabs">
+      <button class="source-tab active" onclick="setSource('all')">ALL</button>
+      <button class="source-tab" onclick="setSource('tampa')">TAMPA</button>
+      <button class="source-tab" onclick="setSource('pinellas')">PINELLAS</button>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="last-update">UPDATED <span id="last-update-time">--:--</span></span>
+    <button id="notif-btn" onclick="toggleNotifications()">🔔 ALERTS</button>
+    <button id="refresh-btn" onclick="fetchAll()">
+      <span id="refresh-icon">↻</span> REFRESH
+    </button>
+  </div>
+</header>
+
+<!-- PROXY SETUP BANNER — hidden once configured -->
+<div id="setup-banner">
+  <span>⚠ PROXY URL REQUIRED — paste your Render.com proxy URL to enable live data:</span>
+  <input type="text" id="proxy-input" placeholder="https://your-app.onrender.com" />
+  <button onclick="saveProxy()">SAVE</button>
+</div>
+
+<div class="filter-bar">
+  <span class="filter-label">Type:</span>
+  <button class="filter-chip active" onclick="toggleFilter('fire', this)">🔥 STRUCTURE FIRE</button>
+  <button class="filter-chip active-blue" onclick="toggleFilter('water', this)">💧 WATER / FLOOD</button>
+  <button class="filter-chip active-amber" onclick="toggleFilter('commercial', this)">🏢 COMMERCIAL</button>
+  <div class="filter-sep"></div>
+  <span class="filter-label">County:</span>
+  <button class="filter-chip active" onclick="toggleCounty('hillsborough', this)">HILLSBOROUGH</button>
+  <button class="filter-chip active" onclick="toggleCounty('pinellas', this)">PINELLAS</button>
+</div>
+
+<div class="stats-row">
+  <div class="stat-cell"><span class="stat-value red" id="stat-active">--</span><span class="stat-label">Active Incidents</span></div>
+  <div class="stat-cell"><span class="stat-value amber" id="stat-fires">--</span><span class="stat-label">Structure Fires</span></div>
+  <div class="stat-cell"><span class="stat-value blue" id="stat-water">--</span><span class="stat-label">Water / Flood</span></div>
+  <div class="stat-cell"><span class="stat-value white" id="stat-last-hr">--</span><span class="stat-label">Last 60 Min</span></div>
+</div>
+
+<div class="layout">
+  <div class="incident-list-wrap">
+    <div class="list-header">
+      <span class="col-head">Type</span>
+      <span class="col-head">Address / Description</span>
+      <span class="col-head">Source</span>
+      <span class="col-head">Time</span>
+    </div>
+    <div id="incident-list">
+      <div class="empty-state"><div class="spinner"></div><span>Fetching incidents...</span></div>
+    </div>
+  </div>
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-empty"><span style="font-size:20px">⬅</span>SELECT AN INCIDENT<br>TO VIEW DETAILS</div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div>
+    <span class="status-dot green" id="tampa-dot"></span>TAMPA TFR
+    &nbsp;&nbsp;
+    <span class="status-dot amber" id="pinellas-dot"></span>PINELLAS 911
+  </div>
+  <div id="status-msg">Connecting...</div>
+  <div>AUTO-REFRESH: 10 MIN &nbsp;|&nbsp; <span id="next-refresh">--</span></div>
+</div>
+
+<script>
+// ── PROXY CONFIG ─────────────────────────────────────────────────────────────
+// Saved in localStorage so the user only enters it once
+let PROXY_URL = localStorage.getItem('tbf_proxy_url') || '';
+
+function saveProxy() {
+  const val = document.getElementById('proxy-input').value.trim().replace(/\/$/, '');
+  if (!val.startsWith('http')) {
+    alert('Please enter a valid URL starting with https://');
+    return;
+  }
+  PROXY_URL = val;
+  localStorage.setItem('tbf_proxy_url', val);
+  document.getElementById('setup-banner').style.display = 'none';
+  fetchAll();
+}
+
+// Hide banner if proxy already saved
+if (PROXY_URL) {
+  document.getElementById('setup-banner').style.display = 'none';
+} else {
+  document.getElementById('proxy-input').value = '';
+}
+
+// ── KEYWORDS ──────────────────────────────────────────────────────────────────
+const FIRE_KEYWORDS = ['structure fire','fire alarm','building fire','house fire','residential fire','commercial fire','apartment fire','fire investigation','fire - structure','fire structure','rubbish fire near structure','working fire','smoke investigation','smoke alarm'];
+const WATER_KEYWORDS = ['water rescue','flooding','flood','water damage','broken pipe','water main','water leak','sewer','sewage','storm drain','standing water'];
+const COMMERCIAL_KEYWORDS = ['commercial','office','warehouse','industrial','store','mall','plaza','restaurant','hotel','motel','church','school','hospital'];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let allIncidents = [], filteredIncidents = [];
+let activeFilters = new Set(['fire','water','commercial']);
+let activeCounties = new Set(['hillsborough','pinellas']);
+let activeSource = 'all';
+let selectedId = null;
+let notificationsEnabled = false;
+let seenIds = new Set();
+let countdownInterval = null;
+let countdownSecs = 600;
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function classifyIncident(desc) {
+  if (!desc) return [];
+  const d = desc.toLowerCase();
+  const types = [];
+  if (FIRE_KEYWORDS.some(k => d.includes(k))) types.push('fire');
+  if (WATER_KEYWORDS.some(k => d.includes(k))) types.push('water');
+  if (COMMERCIAL_KEYWORDS.some(k => d.includes(k))) types.push('commercial');
+  return types;
+}
+
+function formatTime(dateStr) {
+  if (!dateStr) return '--';
+  try { return new Date(dateStr).toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', hour12:true }); }
+  catch { return dateStr; }
+}
+
+function minutesAgo(dateStr) {
+  if (!dateStr) return 9999;
+  try { return Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000); }
+  catch { return 9999; }
+}
+
+function timeAgoLabel(mins) {
+  if (mins < 1) return 'JUST NOW';
+  if (mins < 60) return `${mins}m ago`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m > 0 ? `${h}h ${m}m` : `${h}h ago`;
+}
+
+function makeId(inc) {
+  return `${inc.source}-${inc.address}-${inc.dispatched}`.replace(/\s/g,'');
+}
+
+// ── FETCH: TAMPA ──────────────────────────────────────────────────────────────
+async function fetchTampa() {
+  if (!PROXY_URL) return [];
+  try {
+    const res = await fetch(`${PROXY_URL}/api/tampa`, { signal: AbortSignal.timeout(10000) });
+    const data = await res.json();
+    if (!data || !data.Incidents) throw new Error('No incidents');
+    const incidents = data.Incidents.map(inc => ({
+      id: makeId({ source:'TAMPA', address: inc.Address||'', dispatched: inc.DispatchTime||'' }),
+      source: 'TAMPA TFR', county: 'hillsborough',
+      address: (inc.Address||'').trim(),
+      description: (inc.IncidentTypeDesc || inc.CallType || '').trim(),
+      dispatched: inc.DispatchTime || inc.OccDate || '',
+      unit: inc.Units || '',
+      incident_number: inc.IncidentNumber || inc.RIN || ''
+    }));
+    document.getElementById('tampa-dot').className = 'status-dot green';
+    return incidents;
+  } catch(e) {
+    console.warn('Tampa fetch failed:', e.message);
+    document.getElementById('tampa-dot').className = 'status-dot red';
+    return [];
+  }
+}
+
+// ── FETCH: PINELLAS ───────────────────────────────────────────────────────────
+async function fetchPinellas() {
+  if (!PROXY_URL) return [];
+  try {
+    const res = await fetch(`${PROXY_URL}/api/pinellas`, { signal: AbortSignal.timeout(10000) });
+    const html = await res.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    const rows = doc.querySelectorAll('tr');
+    const incidents = [];
+    rows.forEach(row => {
+      const cells = row.querySelectorAll('td');
+      if (cells.length < 3) return;
+      const texts = Array.from(cells).map(c => c.textContent.trim());
+      const description = texts[1] || '', address = texts[2] || '', time = texts[0] || '';
+      if (!address || address.length < 3) return;
+      incidents.push({
+        id: makeId({ source:'PINELLAS', address, dispatched: time }),
+        source: 'PINELLAS 911', county: 'pinellas',
+        address, description, dispatched: time,
+        unit: texts[3] || '', incident_number: ''
+      });
+    });
+    document.getElementById('pinellas-dot').className = 'status-dot green';
+    return incidents;
+  } catch(e) {
+    console.warn('Pinellas fetch failed:', e.message);
+    document.getElementById('pinellas-dot').className = 'status-dot red';
+    return [];
+  }
+}
+
+// ── DEMO DATA ─────────────────────────────────────────────────────────────────
+function getDemoData() {
+  const now = Date.now();
+  return [
+    { id:'demo-1', source:'TAMPA TFR', county:'hillsborough', address:'4821 W KENNEDY BLVD, TAMPA', description:'STRUCTURE FIRE - RESIDENTIAL', dispatched: new Date(now-4*60000).toISOString(), unit:'E7, L4, BC2', incident_number:'TFR-2026-09812', demo:true },
+    { id:'demo-2', source:'PINELLAS 911', county:'pinellas', address:'1150 PARK ST N, ST PETE', description:'COMMERCIAL STRUCTURE FIRE', dispatched: new Date(now-18*60000).toISOString(), unit:'E1, E6, T1', incident_number:'PCF-2026-04421', demo:true },
+    { id:'demo-3', source:'TAMPA TFR', county:'hillsborough', address:'3302 N ARMENIA AVE, TAMPA', description:'WATER DAMAGE - BROKEN PIPE', dispatched: new Date(now-32*60000).toISOString(), unit:'E11', incident_number:'TFR-2026-09798', demo:true },
+    { id:'demo-4', source:'PINELLAS 911', county:'pinellas', address:'9870 US-19 N, CLEARWATER', description:'FIRE ALARM - COMMERCIAL', dispatched: new Date(now-47*60000).toISOString(), unit:'E62, T62', incident_number:'PCF-2026-04418', demo:true },
+    { id:'demo-5', source:'TAMPA TFR', county:'hillsborough', address:'6601 MEMORIAL HWY, TAMPA', description:'STRUCTURE FIRE - APARTMENT', dispatched: new Date(now-78*60000).toISOString(), unit:'E35, L35, E23, BC5', incident_number:'TFR-2026-09755', demo:true },
+    { id:'demo-6', source:'PINELLAS 911', county:'pinellas', address:'2000 DREW ST, CLEARWATER', description:'FLOODING - STORM DRAIN BACKUP', dispatched: new Date(now-95*60000).toISOString(), unit:'E46', incident_number:'PCF-2026-04402', demo:true },
+    { id:'demo-7', source:'TAMPA TFR', county:'hillsborough', address:'8210 N DALE MABRY HWY, TAMPA', description:'SMOKE INVESTIGATION - RESTAURANT', dispatched: new Date(now-122*60000).toISOString(), unit:'E19', incident_number:'TFR-2026-09701', demo:true }
+  ];
+}
+
+// ── MAIN FETCH ────────────────────────────────────────────────────────────────
+async function fetchAll() {
+  if (!PROXY_URL) {
+    allIncidents = getDemoData();
+    document.getElementById('status-msg').textContent = '⚠ Enter proxy URL above to enable live data';
+    document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+    applyFilters(); startCountdown(); return;
+  }
+
+  const icon = document.getElementById('refresh-icon');
+  icon.innerHTML = '<span class="spinner" style="width:10px;height:10px;border-width:1.5px"></span>';
+  document.getElementById('status-msg').textContent = 'Fetching live data...';
+
+  const [tampa, pinellas] = await Promise.all([fetchTampa(), fetchPinellas()]);
+  let incidents = [...tampa, ...pinellas];
+
+  const usingDemo = incidents.length === 0;
+  if (usingDemo) {
+    incidents = getDemoData();
+    document.getElementById('status-msg').textContent = '⚠ Live feeds returned no data — showing demo';
+    document.getElementById('tampa-dot').className = 'status-dot amber';
+    document.getElementById('pinellas-dot').className = 'status-dot amber';
+  } else {
+    document.getElementById('status-msg').textContent = `Live — ${incidents.length} incidents loaded`;
+    incidents.forEach(inc => {
+      const types = classifyIncident(inc.description);
+      if (types.length && !seenIds.has(inc.id)) {
+        seenIds.add(inc.id);
+        if (notificationsEnabled && Notification.permission === 'granted') {
+          new Notification(`🔥 ${inc.source}`, { body: `${inc.description}\n${inc.address}` });
+        }
+      }
+    });
+  }
+
+  allIncidents = incidents;
+  document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  icon.textContent = '↻';
+  applyFilters(); startCountdown();
+}
+
+// ── FILTERING ─────────────────────────────────────────────────────────────────
+function applyFilters() {
+  filteredIncidents = allIncidents.filter(inc => {
+    if (activeSource === 'tampa' && inc.county !== 'hillsborough') return false;
+    if (activeSource === 'pinellas' && inc.county !== 'pinellas') return false;
+    if (!activeCounties.has(inc.county)) return false;
+    const types = classifyIncident(inc.description);
+    return types.length && types.some(t => activeFilters.has(t));
+  });
+  filteredIncidents.sort((a, b) => (new Date(b.dispatched)||0) - (new Date(a.dispatched)||0));
+  renderList(); updateStats();
+}
+
+function toggleFilter(type, el) {
+  if (activeFilters.has(type)) { activeFilters.delete(type); el.className = 'filter-chip'; }
+  else { activeFilters.add(type); el.className = 'filter-chip ' + (type==='water'?'active-blue':type==='commercial'?'active-amber':'active'); }
+  applyFilters();
+}
+
+function toggleCounty(county, el) {
+  if (activeCounties.has(county)) { activeCounties.delete(county); el.className = 'filter-chip'; }
+  else { activeCounties.add(county); el.className = 'filter-chip active'; }
+  applyFilters();
+}
+
+function setSource(src) {
+  activeSource = src;
+  document.querySelectorAll('.source-tab').forEach((t,i) => {
+    t.className = 'source-tab' + (['all','tampa','pinellas'][i]===src?' active':'');
+  });
+  applyFilters();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderList() {
+  const container = document.getElementById('incident-list');
+  if (!filteredIncidents.length) {
+    container.innerHTML = `<div class="empty-state"><span>NO MATCHING INCIDENTS</span><span style="font-size:10px;color:#2a3240">Adjust filters or wait for next refresh</span></div>`;
+    return;
+  }
+  container.innerHTML = filteredIncidents.map(inc => {
+    const types = classifyIncident(inc.description);
+    const mins = minutesAgo(inc.dispatched);
+    const badge = types.includes('fire') ? `<span class="badge badge-fire">FIRE</span>` : types.includes('water') ? `<span class="badge badge-water">WATER</span>` : `<span class="badge badge-commercial">COMM</span>`;
+    return `<div class="incident-row${inc.id===selectedId?' selected':''}" onclick="selectIncident('${inc.id}')" data-id="${inc.id}">
+      <div>${badge}</div>
+      <div><div class="inc-addr">${inc.address||'Unknown'}</div><div class="inc-desc">${inc.description||'—'}</div></div>
+      <div class="inc-source">${inc.source}</div>
+      <div class="inc-time ${mins<15?'fresh':mins<45?'recent':''}">${timeAgoLabel(mins)}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-active').textContent = filteredIncidents.length;
+  document.getElementById('stat-fires').textContent = filteredIncidents.filter(i=>classifyIncident(i.description).includes('fire')).length;
+  document.getElementById('stat-water').textContent = filteredIncidents.filter(i=>classifyIncident(i.description).includes('water')).length;
+  document.getElementById('stat-last-hr').textContent = filteredIncidents.filter(i=>minutesAgo(i.dispatched)<=60).length;
+}
+
+// ── DETAIL ────────────────────────────────────────────────────────────────────
+function selectIncident(id) {
+  selectedId = id;
+  const inc = allIncidents.find(i => i.id === id);
+  if (!inc) return;
+  document.querySelectorAll('.incident-row').forEach(row => {
+    row.className = 'incident-row' + (row.dataset.id===id?' selected':'');
+  });
+  const mins = minutesAgo(inc.dispatched);
+  const mapsAddr = encodeURIComponent((inc.address||'') + ', Tampa Bay, FL');
+  const types = (classifyIncident(inc.description)||[]).join(', ').toUpperCase()||'UNCLASSIFIED';
+  const demoNote = inc.demo ? `<div style="background:rgba(255,159,10,0.1);border:1px solid rgba(255,159,10,0.3);border-radius:4px;padding:8px 10px;font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.06em;margin-bottom:16px">⚠ DEMO DATA</div>` : '';
+  document.getElementById('detail-panel').innerHTML = `<div class="detail-content">${demoNote}
+    <div class="detail-section">
+      <div class="detail-section-title">Incident Details</div>
+      <div class="detail-field"><span class="detail-key">TYPE</span><span class="detail-val" style="color:var(--red)">${types}</span></div>
+      <div class="detail-field"><span class="detail-key">ADDRESS</span><span class="detail-val">${inc.address||'—'}</span></div>
+      <div class="detail-field"><span class="detail-key">DESCRIPTION</span><span class="detail-val">${inc.description||'—'}</span></div>
+      <div class="detail-field"><span class="detail-key">DISPATCHED</span><span class="detail-val">${formatTime(inc.dispatched)} (${timeAgoLabel(mins)})</span></div>
+      <div class="detail-field"><span class="detail-key">UNITS</span><span class="detail-val" style="color:var(--amber)">${inc.unit||'—'}</span></div>
+      <div class="detail-field"><span class="detail-key">INCIDENT #</span><span class="detail-val">${inc.incident_number||'—'}</span></div>
+      <div class="detail-field"><span class="detail-key">SOURCE</span><span class="detail-val">${inc.source}</span></div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Quick Actions</div>
+      <a class="action-btn btn-maps" href="https://www.google.com/maps/search/?api=1&query=${mapsAddr}" target="_blank">📍 OPEN IN GOOGLE MAPS</a>
+      <button class="action-btn btn-copy" onclick="copyAddress('${(inc.address||'').replace(/'/g,"\\'")}')">📋 COPY ADDRESS</button>
+    </div>
+  </div>`;
+}
+
+function copyAddress(addr) {
+  navigator.clipboard.writeText(addr).then(() => {
+    document.querySelector('.btn-copy').textContent = '✓ COPIED!';
+    setTimeout(() => { const b = document.querySelector('.btn-copy'); if(b) b.innerHTML = '📋 COPY ADDRESS'; }, 1500);
+  });
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+async function toggleNotifications() {
+  if (notificationsEnabled) {
+    notificationsEnabled = false;
+    const btn = document.getElementById('notif-btn');
+    btn.className = ''; btn.textContent = '🔔 ALERTS'; return;
+  }
+  if (!('Notification' in window)) { alert('Notifications not supported.'); return; }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    notificationsEnabled = true;
+    const btn = document.getElementById('notif-btn');
+    btn.className = 'active'; btn.textContent = '🔔 ON';
+    new Notification('Tampa Bay Fire Alert', { body: 'Notifications enabled.' });
+  }
+}
+
+// ── COUNTDOWN ─────────────────────────────────────────────────────────────────
+function startCountdown() {
+  clearInterval(countdownInterval);
+  countdownSecs = 600;
+  countdownInterval = setInterval(() => {
+    countdownSecs--;
+    const m = Math.floor(countdownSecs/60), s = countdownSecs%60;
+    document.getElementById('next-refresh').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    if (countdownSecs <= 0) { clearInterval(countdownInterval); fetchAll(); }
+  }, 1000);
+  document.getElementById('next-refresh').textContent = '10:00';
+}
+
+fetchAll();
+</script>
+</body>
+</html>
